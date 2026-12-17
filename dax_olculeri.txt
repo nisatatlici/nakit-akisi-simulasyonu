@@ -1,0 +1,63 @@
+NAKİT AKIŞI SİMÜLASYONU - DAX FORMÜLLERİ
+Her bloğu ayrı ayrı ekle. Power BI virgülde hata verirse ayırıcı olarak noktalı virgül kullan.
+
+=== 1) HESAPLANMIŞ TABLO (Modelleme > Yeni tablo) ===
+
+Ek Nakit = SELECTCOLUMNS(GENERATESERIES(0, 10000000, 500000), "Tutar", [Value])
+
+=== 2) HESAPLANMIŞ SÜTUN (tblSenaryolar seçiliyken > Yeni sütun) ===
+
+Nakit Dilimi (mn TL) = INT(tblSenaryolar[DonemSonuNakit] / 1000000)
+
+=== 3) ÖLÇÜLER (Modelleme > Yeni ölçü) ===
+
+Secilen Ek Nakit = SELECTEDVALUE('Ek Nakit'[Tutar], 0)
+
+Senaryo Sayisi = COUNTROWS(tblSenaryolar)
+
+Nakit Acigi Olasiligi =
+VAR Ek = [Secilen Ek Nakit]
+VAR Acik = COUNTROWS(FILTER(tblSenaryolar, tblSenaryolar[EnDusukNakit] + Ek < 0))
+RETURN DIVIDE(Acik + 0, [Senaryo Sayisi])
+
+Simulasyon Hata Payi =
+VAR p = [Nakit Acigi Olasiligi]
+RETURN 1.96 * SQRT(DIVIDE(p * (1 - p), [Senaryo Sayisi]))
+
+Aylik Acik Olasiligi =
+VAR Ek = [Secilen Ek Nakit]
+VAR Toplam = COUNTROWS(tblSimulasyon)
+VAR Acik = COUNTROWS(FILTER(tblSimulasyon, tblSimulasyon[NakitBakiye] + Ek < 0))
+RETURN IF(Toplam > 0, DIVIDE(Acik + 0, Toplam))
+
+Nakit P10 =
+IF(NOT ISEMPTY(tblSimulasyon),
+    PERCENTILE.INC(tblSimulasyon[NakitBakiye], 0.10) + [Secilen Ek Nakit])
+
+Nakit P50 =
+IF(NOT ISEMPTY(tblSimulasyon),
+    PERCENTILE.INC(tblSimulasyon[NakitBakiye], 0.50) + [Secilen Ek Nakit])
+
+Nakit P90 =
+IF(NOT ISEMPTY(tblSimulasyon),
+    PERCENTILE.INC(tblSimulasyon[NakitBakiye], 0.90) + [Secilen Ek Nakit])
+
+Donem Sonu Medyan Nakit =
+PERCENTILE.INC(tblSenaryolar[DonemSonuNakit], 0.50) + [Secilen Ek Nakit]
+
+Gereken Ek Nakit (%95) =
+MAX(0, -PERCENTILE.INC(tblSenaryolar[EnDusukNakit], 0.05))
+
+Gecmis Net Akis = SUM(tblGecmis[NetAkis])
+
+Gecmis Tahsilat = SUM(tblGecmis[Tahsilat])
+
+=== 4) KONTROL DEĞERLERİ (filtresiz) ===
+
+Nakit Acigi Olasiligi, ek nakit 0          : %16,82
+Nakit Acigi Olasiligi, ek nakit 2.000.000  : %6,47
+Nakit Acigi Olasiligi, ek nakit 4.000.000  : %1,99
+Simulasyon Hata Payi, ek nakit 0           : %0,73
+Gereken Ek Nakit (%95)                     : 2.446.251 TL
+Donem Sonu Medyan Nakit, ek nakit 0        : 6.256.434 TL
+Aylik Acik Olasiligi, Eylül 2027           : %10,64
